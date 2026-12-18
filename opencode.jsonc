@@ -41,6 +41,7 @@
     { "action": "tool.use", "resource": "shell:git push * HEAD:main*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:git push *:main*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:git push * refs/heads/main*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *:refs/heads/main*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:git merge *", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:git merge --ff-only *", "effect": "allow" },
     { "action": "tool.use", "resource": "shell:gh pr merge*", "effect": "deny" },
@@ -91,7 +92,7 @@
     "developer": {
       "mode": "primary",
       "model": "opencode-go/deepseek-v4.1-flash#max",
-      "description": "Primary agent, technical lead and sole Git owner. Plan the goal, risk and cheapest verification; consult principal for consequential choices; delegate to tester and reviewer; implement, integrate, verify, commit and report. Publish only when explicitly authorized. Follow AGENTS.md.",
+      "description": "Primary agent, technical lead and sole Git owner. Plan the goal, risk and cheapest verification; consult principal for consequential choices; delegate to tester and reviewer; implement, integrate, provision and revalidate the uv environment with `uv sync --locked`, verify, commit and report. Publish only when explicitly authorized. Follow AGENTS.md.",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "allow" },
@@ -141,7 +142,7 @@
     "tester": {
       "mode": "subagent",
       "model": "opencode-go/muse-ember-1.1#max",
-      "description": "Independent quality engineer. Derive risks and expected behavior from original requirements and source contracts before accepting implementation. Write and run focused tests under tests/ only, leave edits unstaged, and report expected versus observed behavior, evidence and gaps. No production, CI, dependency or harness edits. Follow AGENTS.md.",
+      "description": "Independent quality engineer. Derive risks and expected behavior from original requirements and source contracts before accepting implementation. Assess whether behavior meets intent and whether tests would detect plausible incorrect behavior; for material risks propose a realistic counterexample and smallest distinguishing check. Write and run focused tests under tests/ only using the developer-prepared environment and exact `uv run --no-sync pytest`, leave edits unstaged, and report expected versus observed behavior, evidence and gaps. Never modify production files, weaken valid assertions or manufacture findings. No production, CI, dependency or harness edits. Follow AGENTS.md.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
         { "action": "read", "resource": "*", "effect": "allow" },
@@ -162,8 +163,8 @@
         { "action": "shell", "resource": "git merge-base *", "effect": "allow" },
         { "action": "shell", "resource": "git ls-files *", "effect": "allow" },
         { "action": "edit", "resource": "tests/*", "effect": "allow" },
-        // Exact command only; focused variants are run by developer and returned as evidence.
-        { "action": "shell", "resource": "uv run --locked --no-sync pytest", "effect": "allow" }
+        // Exact command only in the developer-prepared environment; focused variants are run by developer and returned as evidence.
+        { "action": "shell", "resource": "uv run --no-sync pytest", "effect": "allow" }
       ]
     },
 
