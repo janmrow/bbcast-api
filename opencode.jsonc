@@ -1,0 +1,197 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "developer",
+  "model": "opencode-go/deepseek-v4.1-flash",
+
+  // Root model selection does not retain a reasoning variant in V2.
+  "providers": {
+    "opencode-go": {
+      "models": {
+        "deepseek-v4.1-flash": {
+          "settings": {
+            "reasoningEffort": "max"
+          }
+        }
+      }
+    }
+  },
+
+  "experimental": {
+    // Only primary sessions may launch direct subagents; no nested delegation.
+    "subagent_depth": 1
+  },
+
+  "policies": [
+    // Use OpenCode Go only.
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "opencode-go", "effect": "allow" },
+
+    // Hard-deny guards survive broad developer shell access and saved approvals.
+    { "action": "tool.use", "resource": "shell:git push *--force*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push -f*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * -f*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * +*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *--all*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *--mirror*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * main", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * main *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * main:*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * :main*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * HEAD:main*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *:main*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * refs/heads/main*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push *:refs/heads/main*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git merge *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git merge --ff-only *", "effect": "allow" },
+    { "action": "tool.use", "resource": "shell:gh pr merge*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh api *pulls/*/merge*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:sudo *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:doas *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:su *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:pkexec *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh auth token*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:opencode auth *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git diff *--out*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git log *--out*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git show *--out*", "effect": "deny" },
+
+    // Credential files stay unreadable to project tools; .env.example stays inspectable.
+    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*auth.json*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.git-credentials", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.netrc", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.example", "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example", "effect": "allow" }
+  ],
+
+  "permissions": [
+    // Shared baseline; agent rules below refine it in order.
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "edit", "resource": "*", "effect": "deny" },
+    { "action": "skill", "resource": "*", "effect": "deny" },
+    { "action": "skill", "resource": "just-enough", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "gh pr create *", "effect": "ask" },
+    { "action": "subagent", "resource": "*", "effect": "deny" }
+  ],
+
+  "agents": {
+    // Disable built-in project roles; keep hidden internal helpers.
+    "build": { "disabled": true },
+    "plan": { "disabled": true },
+    "general": { "disabled": true },
+    "explore": { "disabled": true },
+
+    "developer": {
+      "mode": "primary",
+      "model": "opencode-go/deepseek-v4.1-flash#max",
+      "description": "Primary agent, technical lead and sole Git owner. Plan the goal, risk and cheapest verification; consult principal for consequential choices; delegate to tester and reviewer; implement, integrate, provision and revalidate the uv environment with `uv sync --locked`, verify, commit and report. Publish only when explicitly authorized. Follow AGENTS.md.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "allow" },
+        { "action": "external_directory", "resource": "/tmp/opencode", "effect": "allow" },
+        { "action": "external_directory", "resource": "/tmp/opencode/*", "effect": "allow" },
+        { "action": "subagent", "resource": "principal", "effect": "allow" },
+        { "action": "subagent", "resource": "tester", "effect": "allow" },
+        { "action": "subagent", "resource": "reviewer", "effect": "allow" },
+        // Keep these last so they win over the broad shell allow above.
+        { "action": "shell", "resource": "rm -rf *", "effect": "ask" },
+        { "action": "shell", "resource": "rm -fr *", "effect": "ask" },
+        { "action": "shell", "resource": "git reset --hard *", "effect": "ask" },
+        { "action": "shell", "resource": "git clean *", "effect": "ask" },
+        { "action": "shell", "resource": "git branch -D *", "effect": "ask" },
+        { "action": "shell", "resource": "git push *", "effect": "ask" },
+        { "action": "shell", "resource": "gh pr create *", "effect": "ask" },
+        { "action": "shell", "resource": "gh pr edit *", "effect": "ask" }
+      ]
+    },
+
+    "principal": {
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash#max",
+      "description": "Optional independent read-only design advisor. Use once before consequential choices affecting public contracts, concurrency, caching, dependencies, infrastructure, failure semantics or permissions. Give the simplest viable option, trade-offs, risks and a condition for revisiting. Advisory only; follow AGENTS.md.",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "just-enough", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "read", "resource": "*.env.example", "effect": "allow" },
+        { "action": "external_directory", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "pwd", "effect": "allow" },
+        { "action": "shell", "resource": "ls *", "effect": "allow" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git branch --show-current", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git rev-parse *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" },
+        { "action": "shell", "resource": "git merge-base *", "effect": "allow" },
+        { "action": "shell", "resource": "git ls-files *", "effect": "allow" }
+      ]
+    },
+
+    "tester": {
+      "mode": "subagent",
+      "model": "opencode-go/muse-ember-1.1#max",
+      "description": "Independent quality engineer. Derive risks and expected behavior from original requirements and source contracts before accepting implementation. Assess whether behavior meets intent and whether tests would detect plausible incorrect behavior; for material risks propose a realistic counterexample and smallest distinguishing check. Write and run focused tests under tests/ only using the developer-prepared environment and exact `uv run --no-sync pytest`, leave edits unstaged, and report expected versus observed behavior, evidence and gaps. Never modify production files, weaken valid assertions or manufacture findings. No production, CI, dependency or harness edits. Follow AGENTS.md.",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "just-enough", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "read", "resource": "*.env.example", "effect": "allow" },
+        { "action": "external_directory", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "pwd", "effect": "allow" },
+        { "action": "shell", "resource": "ls *", "effect": "allow" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git branch --show-current", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git rev-parse *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" },
+        { "action": "shell", "resource": "git merge-base *", "effect": "allow" },
+        { "action": "shell", "resource": "git ls-files *", "effect": "allow" },
+        { "action": "edit", "resource": "tests/*", "effect": "allow" },
+        // Exact command only in the developer-prepared environment; focused variants are run by developer and returned as evidence.
+        { "action": "shell", "resource": "uv run --no-sync pytest", "effect": "allow" }
+      ]
+    },
+
+    "reviewer": {
+      "mode": "subagent",
+      "model": "opencode-go/muse-ember-1.1#max",
+      "description": "Independent read-only reviewer of the complete committed change against original requirements and a fixed base SHA. Inspect the base-to-HEAD diff and supplied verification evidence, report blockers separately from suggestions with locations and consequences, and conclude PASS or CHANGES REQUESTED for the reviewed SHA. Follow AGENTS.md.",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "just-enough", "effect": "allow" },
+        { "action": "read", "resource": "*.env", "effect": "deny" },
+        { "action": "read", "resource": "*.env.*", "effect": "deny" },
+        { "action": "read", "resource": "*.env.example", "effect": "allow" },
+        { "action": "external_directory", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "pwd", "effect": "allow" },
+        { "action": "shell", "resource": "ls *", "effect": "allow" },
+        { "action": "shell", "resource": "git status *", "effect": "allow" },
+        { "action": "shell", "resource": "git branch --show-current", "effect": "allow" },
+        { "action": "shell", "resource": "git diff *", "effect": "allow" },
+        { "action": "shell", "resource": "git log *", "effect": "allow" },
+        { "action": "shell", "resource": "git rev-parse *", "effect": "allow" },
+        { "action": "shell", "resource": "git show *", "effect": "allow" },
+        { "action": "shell", "resource": "git merge-base *", "effect": "allow" },
+        { "action": "shell", "resource": "git ls-files *", "effect": "allow" }
+      ]
+    }
+  }
+}
